@@ -1,0 +1,9 @@
+{
+  "tinyasr_repo": "https://github.com/dkaraush/tinyasr.git",
+  "tinyasr_branch": "main",
+  "tinyasr_rev": "8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0",
+  "wrapper_repo": "https://github.com/jarekmor/TinyASR_HomeAssistant.git",
+  "wrapper_branch": "main",
+  "wrapper_rev": "2cc7e8d226c2db316ff58b6b8fdf6365e7201905",
+  "model": "nl-sv-no-da-is-af"
+}

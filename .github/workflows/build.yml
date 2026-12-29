@@ -2,23 +2,30 @@ name: Build add-on image
 
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - name: Check shell syntax and metadata
+      - name: Check shell syntax, metadata and upstream pins
         run: |
           bash -n tinyasr/run.sh
           python3 -m pip install --quiet pyyaml
           python3 - <<'PY'
+          import json, re
           from pathlib import Path
           import yaml
 
@@ -38,9 +45,23 @@ jobs:
 
           for p in ["README.md", "DOCS.md", "CHANGELOG.md", "LICENSE", "NOTICE.md", "run.sh", "Dockerfile", "icon.png", "logo.png"]:
               assert (root / p).is_file(), f"missing {root / p}"
-          for p in [Path("README.md"), Path("DOCS.md"), Path("CHANGELOG.md")]:
+          for p in [Path("README.md"), Path("DOCS.md"), Path("CHANGELOG.md"), Path("upstream.json")]:
               assert p.is_file(), f"missing {p}"
-          print("Metadata OK:", cfg["name"], cfg["version"])
+
+          # upstream.json, Dockerfile defaults and NOTICE.md must stay in sync
+          up = json.loads(Path("upstream.json").read_text(encoding="utf-8"))
+          dockerfile = (root / "Dockerfile").read_text(encoding="utf-8")
+          arg_rev = re.search(r"(?m)^ARG TINYASR_REV=([0-9a-f]{40})\s*$", dockerfile)
+          assert arg_rev and arg_rev.group(1) == up["tinyasr_rev"], "Dockerfile TINYASR_REV != upstream.json tinyasr_rev"
+          arg_model = re.search(r"(?m)^ARG MODEL=(\S+)\s*$", dockerfile)
+          assert arg_model and arg_model.group(1) == up["model"], "Dockerfile MODEL != upstream.json model"
+          notice = Path("NOTICE.md").read_text(encoding="utf-8")
+          assert up["tinyasr_rev"] in notice, "NOTICE.md missing tinyasr_rev"
+          assert up["wrapper_rev"] in notice, "NOTICE.md missing wrapper_rev"
+
+          fixture = root / "tests/fixtures/sv_sample.wav"
+          assert fixture.is_file() and fixture.stat().st_size > 10000, "missing Swedish audio smoke-test fixture"
+          print("Metadata & upstream pins OK:", cfg["name"], cfg["version"], "tinyasr:", up["tinyasr_rev"][:12])
           PY
 
   test:
@@ -53,33 +74,65 @@ jobs:
           if ! command -v jq >/dev/null 2>&1; then
             sudo apt-get update && sudo apt-get install -y jq
           fi
-      - name: Test run.sh (options, signals, discovery)
+      - name: Test run.sh and sync helpers (unit tests)
         run: python3 -m unittest discover -s tinyasr/tests -v
-      - name: Fetch pinned TinyASR and apply patches
+      - name: Fetch pinned TinyASR and apply patches (no .git, same as Docker)
         working-directory: tinyasr
         run: |
-          TINYASR_REV=39021c5372df3d311c9968583c60331e03ab097b
+          TINYASR_REV=$(python3 -c "import json; print(json.load(open('../upstream.json'))['tinyasr_rev'])")
+          MODEL=$(python3 -c "import json; print(json.load(open('../upstream.json'))['model'])")
+          echo "Fetching TinyASR $TINYASR_REV (model $MODEL)"
           git init -q vendor/tinyasr
           git -C vendor/tinyasr remote add origin https://github.com/dkaraush/tinyasr.git
-          git -C vendor/tinyasr sparse-checkout set --no-cone /Cargo.toml /README.md /LICENSE /src/
+          git -C vendor/tinyasr sparse-checkout set --no-cone /Cargo.toml /README.md "/LICENSE*" /src/ "/models/$MODEL.tzf.gz" /models/silero_vad.onnx.gz
           git -C vendor/tinyasr fetch -q --depth 1 --filter=blob:none origin "$TINYASR_REV"
           git -C vendor/tinyasr checkout -q FETCH_HEAD
-          git -C vendor/tinyasr apply --verbose ../../patches/sse.patch
-      - name: cargo test
+          rm -rf vendor/tinyasr/.git
+          mkdir -p /tmp/tinyasr-models
+          gunzip -c "vendor/tinyasr/models/$MODEL.tzf.gz" > /tmp/tinyasr-models/model.tzf
+          gunzip -c vendor/tinyasr/models/silero_vad.onnx.gz > /tmp/tinyasr-models/silero_vad.onnx
+          cd vendor/tinyasr
+          for p in ../../patches/*.patch; do
+            [ -e "$p" ] && git apply --verbose --whitespace=nowarn "$p"
+          done
+      - name: cargo test & build (locked)
         working-directory: tinyasr
-        run: cargo test --release --locked
+        run: |
+          cargo test --release --locked
+          cargo build --release --locked
+      - name: Real-model Wyoming smoke test (Swedish speech, VAD, language guard)
+        run: |
+          python3 - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from sync_upstream import read_options_defaults
+          cfg = Path("tinyasr/config.yaml").read_text(encoding="utf-8")
+          phrases, score = read_options_defaults(cfg)
+          Path("/tmp/tinyasr-models/phrases.txt").write_text("\n".join(phrases) + "\n", encoding="utf-8")
+          print("Using default phrases:", len(phrases), "score:", score)
+          PY
+          python3 scripts/wyoming_smoke_test.py \
+            --binary tinyasr/target/release/wyoming-tinyasr \
+            --model /tmp/tinyasr-models/model.tzf \
+            --vad /tmp/tinyasr-models/silero_vad.onnx \
+            --phrases-file /tmp/tinyasr-models/phrases.txt \
+            --phrases-score 2.0 \
+            --threads 2
 
   build:
     needs: [validate, test]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: docker/login-action@v4
+      - name: Login to GHCR (only when a release tag will be pushed)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and push (amd64)
+      - name: Build (and push on version tags only)
         run: |
           version=$(sed -n 's/^version: "\(.*\)"/\1/p' tinyasr/config.yaml)
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/tinyasr-sv-amd64"
@@ -92,6 +145,10 @@ jobs:
             -t "$image:$version" \
             -t "$image:latest" \
             tinyasr
+          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            echo "Inte en versionstagg ($GITHUB_REF) – Docker-bygget verifierades men pushar inget till GHCR."
+            exit 0
+          fi
           for tag in "$version" "latest"; do
             ok=0
             for attempt in 1 2 3; do

@@ -33,6 +33,10 @@ Drivs av [TinyASR](https://github.com/dkaraush/tinyasr) med den kompakta INT4-mo
 
 Läs den fullständiga svenska dokumentationen i **[DOCS.md på GitHub](https://github.com/razzietheman/TinyASR-SV/blob/main/DOCS.md)** – med tips om fraslistan (2–12 tokens, rätt/fel-exempel), portkonflikter, prestandamätningar och felsökning.
 
+## Automatiska uppdateringar från originalprojekten
+
+Add-onet låser TinyASR och Wyoming-wrappern till testade versioner men följs automatiskt upp mot originalen (`dkaraush/tinyasr` och `jarekmor/TinyASR_HomeAssistant`) varje natt via GitHub Actions. Nya versioner måste passera enhetstester och ett riktigt ljudtest med svenskt tal innan de får bli en ny versionsknapp här i Home Assistant. Mer info i [DOCS.md](https://github.com/razzietheman/TinyASR-SV/blob/main/DOCS.md#uppdateringar-och-synk-mot-originalprojekten).
+
 ## Licens och attribution
 
 - **GPL-3.0-or-later** (se `LICENSE` och `NOTICE.md` i repot).

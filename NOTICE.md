@@ -5,11 +5,13 @@ Allt projektarbete i detta repository distribueras under **GNU General Public Li
 
 ## Komponenter och licenser
 
+De exakta commit-hasharna som byggs uppdateras automatiskt i `upstream.json` (och speglas i commit-raderna nedan av vår uppdateringssynk).
+
 ### TinyASR (bibliotek och modellvikter)
 - **Källa:** https://github.com/dkaraush/tinyasr
 - **Upphovsman:** Dmitrii Karaush
-- **Licens:** GPL-3.0-or-later (gäller även modellvikterna, inklusive `nl-sv-no-da-is-af.tzf.gz` som packas upp i Docker-imagen).
-- **Fastställd version vid bygget:** commit `39021c5372df3d311c9968583c60331e03ab097b` samt patchen `tinyasr/patches/sse.patch` (SSSE3/SSE2-int8-fallback på äldre x86-64-processorer utan AVX).
+- **Licens:** GPL-3.0-or-later (gäller även modellvikterna, inklusive `nl-sv-no-da-is-af.tzf.gz` som packas upp i Docker-imagen), med TinyASR:s tillägglighetsrätt enligt GPL version 3 paragraf 7 för app-butiker (`LICENSE-EXCEPTION.md`, medföljer i imagen under `/usr/share/licenses/tinyasr-sv/` för versioner från och med commit `8bdecc4d`).
+- **Fastställd version vid bygget:** commit `8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0` samt patchen `tinyasr/patches/sse.patch` (SSSE3/SSE2-int8-fallback på äldre x86-64-processorer utan AVX).
 
 ### Wyoming-wrapper (`wyoming-tinyasr`)
 - **Källa:** https://github.com/jarekmor/TinyASR_HomeAssistant (`wyoming-tinyasr`)
@@ -19,6 +21,11 @@ Allt projektarbete i detta repository distribueras under **GNU General Public Li
   - `--phrases-score` som flagga för att styra fras-biasningens styrka.
   - Tydligt visningsnamn `TinyASR SV` i Wyoming `info` så att entiteten heter begripligt i Home Assistant.
   - Språkupplösning även för norska `nb`/`nn`/`no` (mappas till `no-Bokmål`/`no-Nynorsk`) och ytterligare enhetstester.
+
+### Google FLEURS (endast testljud i källkoden, ingår ej i drift-imagen)
+- **Fil:** `tinyasr/tests/fixtures/sv_sample.wav` – utdrag ur testuppsättningen `sv_se` från Google FLEURS (originalfil `13042385568716048661.wav`, omkodat till 16 kHz PCM16-mono).
+- **Källa:** https://huggingface.co/datasets/google/fleurs
+- **Licens:** CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Används endast av automatiska röktest (`scripts/wyoming_smoke_test.py`) och distribueras inte i add-onets körningsimage.
 
 ### Silero VAD (röstaktivitetsdetektering)
 - **Fil i imagen:** `silero_vad.onnx` (hämtas från TinyASR-repots `models/silero_vad.onnx.gz` vid bygget).

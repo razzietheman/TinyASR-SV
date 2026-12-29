@@ -16,8 +16,9 @@ Helt offline, utan moln och utan API-nycklar.
 7. [Portkonflikt med Whisper eller annan tjänst](#portkonflikt-med-whisper-eller-annan-tjänst)
 8. [Tips för mini-PC dygnet runt](#tips-för-mini-pc-dygnet-runt)
 9. [Felsökning](#felsökning)
-10. [Säkerhet](#säkerhet)
-11. [Licens och tack](#licens-och-tack)
+10. [Uppdateringar och synk mot originalprojekten](#uppdateringar-och-synk-mot-originalprojekten)
+11. [Säkerhet](#säkerhet)
+12. [Licens och tack](#licens-och-tack)
 
 ---
 
@@ -307,6 +308,79 @@ Se avsnittet [Portkonflikt med Whisper eller annan tjänst](#portkonflikt-med-wh
 Modellen stödjer bara `nl`, `sv`, `no-Bokmål`/`nb`/`no`, `no-Nynorsk`/`nn`, `da`, `is` och `af`.
 Om din Assist-pipeline är inställd på t.ex. engelska (`en-US`) kommer servern att avvisa förfrågan med ett
 Wyoming `error`-meddelande. Ställ in röstassistentspråket på **Svenska**.
+
+---
+
+## Uppdateringar och synk mot originalprojekten
+
+Både Taligenkänningen ([`dkaraush/tinyasr`](https://github.com/dkaraush/tinyasr)) och Wyoming-wrappern
+([`jarekmor/TinyASR_HomeAssistant`](https://github.com/jarekmor/TinyASR_HomeAssistant)) är unga projekt som uppdateras ofta.
+För att du ska få nya förbättringar snabbt **utan** att riskera att ett ofärdigt `main`-bygge från någon annan
+ställer till det i din Home Assistant använder vi låsta versioner plus en automatisk uppdateringskedja.
+
+### Låsta versioner (reproducerbara byggen)
+
+- Filen [`upstream.json`](https://github.com/razzietheman/TinyASR-SV/blob/main/upstream.json) i roten är den enda källan
+  till vilka exakta commit-hashar som byggs (`tinyasr_rev`, `wrapper_rev`) och vilken modell som bakas in (`model`).
+- `tinyasr/Dockerfile` har samma commit som standardvärde (`ARG TINYASR_REV=...`) eftersom Home Assistant bygger
+  lokalt direkt från `tinyasr/`-mappen. CI (`Build add-on image`) verifierar automatiskt att `upstream.json`,
+  `Dockerfile` och `NOTICE.md` alltid visar samma commits.
+- Det innebär att du aldrig råkar bygga en halvfärdig commit bara för att du råkar installera add-onet en viss dag.
+
+### Automatisk uppdateringsrobot (`Sync upstream`)
+
+Workflowet **Sync upstream** (`.github/workflows/sync-upstream.yml`) körs **varje natt kl. 03:23 UTC** (04:23/05:23 svensk tid)
+och kan även startas manuellt på GitHub under **Actions → Sync upstream → Run workflow**.
+
+För varje del som ändrats hos originalen görs följande – allt i en tillfällig arbetsmapp först:
+
+1. **Tre-vägs-sammanslagning av wrappern (`jarekmor`):**
+   Filer i `tinyasr/src/*.rs`, `tinyasr/patches/*.patch` och `tinyasr/Cargo.toml` slås ihop med `git merge-file`
+   mellan gamla upstream-commiten, nya upstream-commiten och våra egna ändringar (`--phrases-score`, `TinyASR SV`-namn,
+   svenska/norska språkmappningar m.m.).
+2. **Kontroll av `patches/sse.patch` mot nya `tinyasr`:**
+   Patchen testas med vanlig `git apply` (utan `.git`-katalog, exakt som i Docker-bygget). Om `dkaraush` flyttat kodrader
+   försöker roboten `git apply --3way` och skriver då om patchen automatiskt om sammanslagningen blir helt ren.
+   Samma `sse.patch` gör att äldre processorer utan AVX kan bygga, medan din 3500U kör AVX2 som vanligt.
+   *Vi använder aldrig `target-cpu=native`, så byggda binärer fungerar alltid på din mini-PC.*
+3. **Kompilering, enhetstester och riktigt ljudtest:**
+   - `cargo generate-lockfile` (uppdaterar `Cargo.lock` mot nya beroenden) samt `cargo test --release --locked` och
+     `cargo build --release --locked`.
+   - Röktestet `scripts/wyoming_smoke_test.py` startar servern med **riktig TinyASR-modell och Silero VAD** och testar
+     över Wyoming-protokollet: `describe`/`info` (svenska annonseras), `ping`/`pong`, ett **människoinspelat svenskt ljudklipp**
+     (från Google FLEURS, kräver max 20 % WER), språkvarianten `sv-SE`, att **ren tystnad ger tom text** (VAD fungerar och
+     hallucinerar inte) samt att språkspärren avvisar `en`. Faller något av dessa 6 steg avbryts allt direkt.
+4. **Version, changelog och licensfiler:**
+   Först när allt ovan är grönt höjs versionen i `tinyasr/config.yaml`, `upstream.json`, `Dockerfile`, `NOTICE.md` och
+   `CHANGELOG.md` uppdateras automatiskt.
+
+### Vad händer efteråt?
+
+- **Om något konfliktar eller faller i testerna:** `main` lämnas helt orörd. Roboten skapar (eller kommenterar på)
+  ett GitHub-issue med labeln `upstream-sync` där orsaken, loggen och hur du löser det manuellt står förklarat.
+- **Om allt lyckas:** Roboten lägger upp en Pull Request (gren `upstream/sync`) och startar hela CI-flödet på den grenen
+  (enhetstester, ljud-röktest och **riktig Docker-build** på GitHubs byggare). Både synkjobbet och PR:et måste alltså vara gröna.
+  - Vid schemalagd körning (eller manuell körning med `auto_merge` påslaget) slås PR:en automatiskt ihop till `main`,
+    en release-tagg `vX.Y.Z` skapas och GHCR-imagen byggs och publiceras i bakgrunden.
+  - I Home Assistant på din mini-PC ser du då bara **Uppdatera** på TinyASR SV STT i Add-on Store (eftersom `version` i
+    `config.yaml` höjts). Klicka på **Uppdatera** och låt mini-PC:n kompilera om lokalt (5–15 minuter). Om du vill vänta
+    med en viss uppdatering gör du inget – din nuvarande version fortsätter fungera offline som vanligt.
+  - Vill du granska varje uppdatering manuellt innan den kommer ut: kör **Actions → Sync upstream → Run workflow**
+    och stäng av kryssrutan **`auto_merge`** (och gärna `tag_release` om du vill skapa taggen själv efter granskning).
+
+### Manuell körning lokalt
+
+Har du Rust (`1.94`) och Python 3 installerat kan du köra samma synk själv på en dator med internet:
+
+```bash
+python3 scripts/sync_upstream.py --bump patch
+# Eller för att prova en specifik TinyASR-commit utan att skriva över nuvarande filer om den failar:
+python3 scripts/sync_upstream.py --tinyasr-rev <commit-sha> --bump minor
+```
+
+Skriptet använder bara Pythons standardbibliotek, `git` och `cargo`. Notera att `sse.patch` endast behövs på äldre
+x86-64-processorer utan AVX – din BOSGAME E2 Neo (Ryzen 5 3500U) har AVX2 och påverkas inte av eventuella problem i SSE-fallbacken
+så länge bygget går igenom.
 
 ---
 
