@@ -1,0 +1,44 @@
+configuration:
+  language:
+    name: Språk (när klienten inte anger språk)
+    description: >-
+      Standardspråk för taligenkänningen. Står som standard på svenska (sv). Modellen förstår även
+      holländska (nl), norska (nb/nn/no), danska (da), isländska (is) och afrikaans (af), men är
+      avstämd för svenska kommandon. Home Assistant skickar vanligtvis alltid assistentens språk.
+  beam:
+    name: Beam search (sökbredd)
+    description: >-
+      Antal hypoteser som utvärderas samtidigt. 4 är standard och ger bäst balans mellan träffsäkerhet
+      och hastighet (~130–150 ms per kommando på Ryzen 5 3500U). 1 är snabbast men sämre. Fraslistan
+      (phrases) används bara när beam är större än 1. Sätt beam till 1 för lägsta möjliga svarstid,
+      men observera att fraslistan då ignoreras.
+  threads:
+    name: CPU-trådar
+    description: >-
+      Antal CPU-trådar för modellen. Standard 4 är optimala för en 4-kärnig/8-trådad mini-PC
+      (t.ex. Ryzen 5 3500U) och lämnar kärnor över till Home Assistant och Kokoro TTS.
+  phrases_score:
+    name: Styrka på fraslista (phrases_score)
+    description: >-
+      Hur hårt modellen styrs mot fraserna i phrases. 0 använder bibliotekets standard (1.3).
+      2.0–2.5 ger tydlig hjälp på enhets- och rumsnamn utan att störa vanligt tal. Högre värden
+      (över 3.5–4) kan få modellen att hitta på fraser eller blanda in ord från listan i fel sammanhang.
+      Om du inte har några fraser eller sätter listan tom spelar värdet ingen roll.
+  phrases:
+    name: Fraslista (egna ord, rum och enhetsnamn)
+    description: >-
+      En fras eller ett namn per rad som modellen ska föredra vid tydliga ljudlikheter. Skriv
+      själva namnet eller ordet UTAN inledande preposition: skriv "vardagsrummet" och inte
+      "i vardagsrummet", och "Kristians lampa" i stället för "tänd Kristians lampa".
+      Lägg dina viktigaste rums- och enhetsnamn överst. Fraserna måste motsvara 2–12 delord
+      (tokens) i modellen – korta vanliga ord (t.ex. "tv", "ljud", "av", "i") består ofta av
+      bara ett token och påverkas därför inte, medan namn som "Skövde" (Sk-ö-vde) och
+      "sänglampan" fungerar bra. Undvik långa kommandomeningar; vanliga verb i början kan
+      kollidera med varandra. De första 64 giltiga raderna läses (tomma rader och rader som
+      börjar med # hoppas över); håll listan gärna till 15–40 väl valda rader. Kräver att
+      beam är minst 2. Ändringar kräver omstart av add-onet.
+  debug:
+    name: Felsökningslogg (debug)
+    description: >-
+      Logga varje transkriberad text i add-onets logg (användbart vid testning). Lämna avstängt
+      för normal drift om du inte vill att inspelade kommandon sparas i loggen.

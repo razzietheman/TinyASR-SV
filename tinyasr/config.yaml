@@ -1,0 +1,56 @@
+name: TinyASR SV STT
+version: "1.0.0"
+slug: tinyasr
+description: >-
+  Lokal svensk tal-till-text (STT) med TinyASR, förkonfigurerad för Home Assistant Assist
+  över Wyoming-protokollet. Modellen är inbyggd i imagen – helt offline utan moln eller API-nycklar.
+url: https://github.com/razzietheman/TinyASR-SV
+arch:
+  - amd64
+startup: services
+init: false
+boot: auto
+hassio_api: true
+discovery:
+  - wyoming
+ports:
+  10300/tcp: 10300
+ports_description:
+  10300/tcp: Wyoming STT (används av Home Assistant Assist)
+options:
+  language: sv
+  beam: 4
+  threads: 4
+  phrases_score: 2.0
+  phrases:
+    - Släck lampan
+    - Tänd ljuset
+    - Slå på lampan
+    - vardagsrummet
+    - sovrummet
+    - sänglampan
+    - garageporten
+    - rullgardinerna
+    - diskmaskinen
+    - robotdammsugaren
+    - inköpslistan
+    - skrivbordslampan
+    - ytterdörren
+    - belysningen
+    - högtalaren
+    - projektorn
+    - termostaten
+    - tvättmaskinen
+  debug: false
+schema:
+  language: list(sv|nl|nb|nn|no|da|is|af)
+  beam: int(1,8)
+  threads: int(1,16)
+  phrases_score: float(0,10)
+  phrases:
+    - str
+  debug: bool
+environment:
+  TZ: Europe/Stockholm
+host_network: false
+stage: experimental

@@ -1,0 +1,38 @@
+configuration:
+  language:
+    name: Default language
+    description: >-
+      Fallback language when the client does not specify one. Defaults to Swedish (sv).
+      The bundled model also supports Dutch (nl), Norwegian (nb/nn/no), Danish (da),
+      Icelandic (is) and Afrikaans (af). Home Assistant Assist normally sends its own language.
+  beam:
+    name: Beam search width
+    description: >-
+      Number of hypotheses considered simultaneously. 4 is the default balance of accuracy and
+      speed (~130-150 ms per command on a Ryzen 5 3500U). 1 is fastest but less accurate.
+      Context phrases are only applied when beam > 1.
+  threads:
+    name: CPU threads
+    description: >-
+      Number of CPU threads for inference. 4 is optimal for a 4-core/8-thread mini PC such as
+      the Ryzen 5 3500U, leaving headroom for Home Assistant and TTS.
+  phrases_score:
+    name: Phrase boost strength (phrases_score)
+    description: >-
+      How strongly to bias decoding towards phrases. 0 uses the library default (1.3).
+      2.0-2.5 helps device and room names without hurting general speech. Values above ~3.5-4
+      may inject phrases into unrelated commands. Ignored when phrases is empty.
+  phrases:
+    name: Phrases (custom words, room and device names)
+    description: >-
+      One phrase per line. Write the name itself WITHOUT a leading preposition: use
+      "vardagsrummet" rather than "i vardagsrummet". Put your most important room and device
+      names first. Phrases must encode to 2-12 subword tokens; very short common words encode
+      to a single token and are skipped. Avoid long command sentences. Up to the first 64
+      valid lines are read (empty lines and lines starting with # are ignored); 15-40
+      well-chosen entries work best. Requires beam >= 2.
+      Restart the add-on after changing.
+  debug:
+    name: Debug logging
+    description: >-
+      Log every transcribed sentence in the add-on log. Leave off for normal operation for privacy.

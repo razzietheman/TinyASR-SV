@@ -1,0 +1,103 @@
+name: Build add-on image
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell syntax and metadata
+        run: |
+          bash -n tinyasr/run.sh
+          python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          from pathlib import Path
+          import yaml
+
+          root = Path("tinyasr")
+          cfg = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))
+          repo = yaml.safe_load(Path("repository.yaml").read_text(encoding="utf-8"))
+          assert repo["url"] == "https://github.com/razzietheman/TinyASR-SV"
+          assert cfg["arch"] == ["amd64"]
+          assert "wyoming" in cfg["discovery"], "wyoming discovery must be declared"
+          assert cfg["hassio_api"] is True, "hassio_api must be true for discovery push"
+
+          keys = set(cfg["schema"])
+          assert set(cfg["options"]) == keys, "options and schema keys must match"
+          for lang in ("sv", "en"):
+              tr = yaml.safe_load((root / f"translations/{lang}.yaml").read_text(encoding="utf-8"))
+              assert set(tr["configuration"]) == keys, f"translations/{lang}.yaml keys mismatch"
+
+          for p in ["README.md", "DOCS.md", "CHANGELOG.md", "LICENSE", "NOTICE.md", "run.sh", "Dockerfile", "icon.png", "logo.png"]:
+              assert (root / p).is_file(), f"missing {root / p}"
+          for p in [Path("README.md"), Path("DOCS.md"), Path("CHANGELOG.md")]:
+              assert p.is_file(), f"missing {p}"
+          print("Metadata OK:", cfg["name"], cfg["version"])
+          PY
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.94.0
+      - name: Ensure jq is installed
+        run: |
+          if ! command -v jq >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y jq
+          fi
+      - name: Test run.sh (options, signals, discovery)
+        run: python3 -m unittest discover -s tinyasr/tests -v
+      - name: Fetch pinned TinyASR and apply patches
+        working-directory: tinyasr
+        run: |
+          TINYASR_REV=39021c5372df3d311c9968583c60331e03ab097b
+          git init -q vendor/tinyasr
+          git -C vendor/tinyasr remote add origin https://github.com/dkaraush/tinyasr.git
+          git -C vendor/tinyasr sparse-checkout set --no-cone /Cargo.toml /README.md /LICENSE /src/
+          git -C vendor/tinyasr fetch -q --depth 1 --filter=blob:none origin "$TINYASR_REV"
+          git -C vendor/tinyasr checkout -q FETCH_HEAD
+          git -C vendor/tinyasr apply --verbose ../../patches/sse.patch
+      - name: cargo test
+        working-directory: tinyasr
+        run: cargo test --release --locked
+
+  build:
+    needs: [validate, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push (amd64)
+        run: |
+          version=$(sed -n 's/^version: "\(.*\)"/\1/p' tinyasr/config.yaml)
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/tinyasr-sv-amd64"
+          docker build \
+            --build-arg BUILD_VERSION="$version" \
+            --build-arg BUILD_ARCH=amd64 \
+            --label "io.hass.version=$version" \
+            --label "io.hass.type=addon" \
+            --label "io.hass.arch=amd64" \
+            -t "$image:$version" \
+            -t "$image:latest" \
+            tinyasr
+          for tag in "$version" "latest"; do
+            ok=0
+            for attempt in 1 2 3; do
+              if docker push "$image:$tag"; then ok=1; break; fi
+              echo "Push misslyckades (försök $attempt), försöker igen om 15 s..."
+              sleep 15
+            done
+            if [ "$ok" != "1" ]; then exit 1; fi
+          done
