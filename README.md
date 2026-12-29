@@ -73,6 +73,15 @@ Fullständig vägledning, alla inställningar och tips om fraslistan finns i **[
 |---|---|---|---|
 | `10300/tcp` | `10300` | Wyoming | Tal-till-text (STT) för Home Assistant Assist |
 
+## Hålls den ajour mot originalen?
+
+Ja. Projektet bygger på två snabbt växande upstream-projekt (`dkaraush/tinyasr` och `jarekmor/TinyASR_HomeAssistant`).
+Exakta versioner låses i [`upstream.json`](upstream.json), och ett automatiskt GitHub Actions-jobb (**Sync upstream**) körs
+varje natt: det slår ihop nya ändringar 3-vägs, verifierar `sse.patch`, kör `cargo test` och ett **ljud-röktest mot riktig modell
+över Wyoming** innan något får lämna en branch. Först när även hela CI (inkl. Docker-build) är grönt mergas uppdateringen och
+taggas – då dyker den upp som vanlig **Uppdatera**-knapp i Home Assistant. Vid konflikter öppnas ett GitHub-issue istället
+för att röra `main`. Läs mer under [Uppdateringar och synk mot originalprojekten](DOCS.md#uppdateringar-och-synk-mot-originalprojekten).
+
 ## Licens och källhänvisning
 
 - **Licens:** [GPL-3.0-or-later](LICENSE).
