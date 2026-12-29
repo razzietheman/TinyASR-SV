@@ -143,6 +143,14 @@ def main() -> int:
     parser.add_argument("--startup-timeout", type=float, default=90.0)
     args = parser.parse_args()
 
+    if not Path(args.binary).is_file():
+        print(
+            f"Hittar inte kompilerad serverbinär: {args.binary}\n"
+            "Kör 'cargo build --release --locked' först (cargo test bygger bara testbinären).",
+            file=sys.stderr,
+        )
+        return 2
+
     with wave.open(args.fixture, "rb") as w:
         assert w.getnchannels() == 1, "Fixture must be mono"
         assert w.getsampwidth() == 2, "Fixture must be 16-bit PCM"

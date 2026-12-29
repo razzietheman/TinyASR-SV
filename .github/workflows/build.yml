@@ -95,9 +95,11 @@ jobs:
           for p in ../../patches/*.patch; do
             [ -e "$p" ] && git apply --verbose --whitespace=nowarn "$p"
           done
-      - name: cargo test (locked)
+      - name: cargo test & build (locked)
         working-directory: tinyasr
-        run: cargo test --release --locked
+        run: |
+          cargo test --release --locked
+          cargo build --release --locked
       - name: Real-model Wyoming smoke test (Swedish speech, VAD, language guard)
         run: |
           python3 - <<'PY'
