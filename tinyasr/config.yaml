@@ -1,5 +1,5 @@
 name: TinyASR SV STT
-version: "1.1.0"
+version: "1.1.1"
 slug: tinyasr
 description: >-
   Lokal svensk tal-till-text (STT) med TinyASR, förkonfigurerad för Home Assistant Assist

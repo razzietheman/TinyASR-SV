@@ -1,7 +1,7 @@
 # TinyASR SV STT
 
 **Lokal svensk tal-till-text (STT)** för **Home Assistant Assist** via **Wyoming-protokollet**.
-Drivs av [TinyASR](https://github.com/dkaraush/tinyasr) med den kompakta INT4-modellen `nl-sv-no-da-is-af` (~38 MB).
+Bygger på [TinyASR_HomeAssistant](https://github.com/jarekmor/TinyASR_HomeAssistant) (wyoming-tinyasr) och taligenkänningsmotorn [TinyASR](https://github.com/dkaraush/tinyasr) med den kompakta INT4-modellen `nl-sv-no-da-is-af` (~38 MB).
 
 - **100 % offline:** Modell och Silero VAD ligger färdiga i imagen. Inga API-nycklar, inget moln, inga nedladdningar efter installation.
 - **Snabb och lätt på hårdvaran:** Ca **65–70 MB RAM** i vila (~160 MB under last). På en Ryzen 5 3500U transkriberas ett röstkommando på ~3–4 sekunder i ljud på **~130–150 ms**.

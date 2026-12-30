@@ -1,12 +1,13 @@
 # TinyASR SV STT – lokal svensk tal-till-text för Home Assistant
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Version](https://img.shields.io/badge/version-1.1.1-blue)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Add--on-41BDF5)
 ![License](https://img.shields.io/badge/license-GPL--3.0--or--later-green)
 ![100% local](https://img.shields.io/badge/100%25-local-success)
 
-Ett Home Assistant OS-tillägg (add-on) som ger **lokal svensk tal-till-text (STT)** med
-[TinyASR](https://github.com/dkaraush/tinyasr) och den kompakta INT4-kvantiserade modellen
+Ett Home Assistant OS-tillägg (add-on) som ger **lokal svensk tal-till-text (STT)**.
+Bygger på [TinyASR_HomeAssistant](https://github.com/jarekmor/TinyASR_HomeAssistant) (jarekmor) och
+taligenkänningsmotorn [TinyASR](https://github.com/dkaraush/tinyasr) med den kompakta INT4-kvantiserade modellen
 `nl-sv-no-da-is-af`. Ingen molntjänst, inga API-nycklar och ingen internetanslutning krävs
 efter installationen – modellen och röstaktivitetsdetekteringen (Silero VAD) ligger direkt i imagen.
 

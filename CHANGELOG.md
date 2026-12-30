@@ -2,6 +2,10 @@
 
 Alla viktiga ändringar i **TinyASR SV STT** dokumenteras här.
 
+## 1.1.1 (2026-12-30)
+
+- **Dokumentation:** rättade huvudlänken i add-onets infoflik (`tinyasr/README.md`) så att den tydligt pekar på [TinyASR_HomeAssistant](https://github.com/jarekmor/TinyASR_HomeAssistant) (jarekmor) som wrapper-projekt, med TinyASR som underliggande taligenkänningsmotor. Samma förtydligande i `README.md` och `DOCS.md`.
+
 ## 1.1.0 (2026-12-29)
 
 - **Automatisk uppdatering från originalprojekten:** ny workflow **Sync upstream** (`upstream.json` + `scripts/sync_upstream.py`) som varje natt (och på begäran) håller koden synkad mot `dkaraush/tinyasr` och `jarekmor/TinyASR_HomeAssistant` med tre-vägs-sammanslagning, automatisk patchkontroll och GitHub-issues vid konflikter i stället för brutna byggen.
