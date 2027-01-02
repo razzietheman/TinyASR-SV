@@ -40,6 +40,6 @@ Add-onet låser TinyASR och Wyoming-wrappern till testade versioner men följs a
 ## Licens och attribution
 
 - **GPL-3.0-or-later** (se `LICENSE` och `NOTICE.md` i repot).
-- Taligenkänning: [TinyASR](https://github.com/dkaraush/tinyasr) av Dmitrii Karaush (GPL-3.0-or-later).
+- Taligenkänning: [TinyASR](https://github.com/dkaraush/tinyasr) av Dmitrii Karaush (Apache-2.0 för bibliotek och modellvikter från commit `ded454f`; tidigare GPL-3.0-or-later).
 - Wrapper baserad på [wyoming-tinyasr (TinyASR_HomeAssistant)](https://github.com/jarekmor/TinyASR_HomeAssistant) av jarekmor (GPL-3.0-or-later), utökad med `--phrases-score`, `nb`/`nn`-språkstöd och `TinyASR SV`-namn.
 - VAD: [Silero VAD](https://github.com/snakers4/silero-vad) (MIT).

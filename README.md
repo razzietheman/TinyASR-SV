@@ -86,8 +86,8 @@ för att röra `main`. Läs mer under [Uppdateringar och synk mot originalprojek
 ## Licens och källhänvisning
 
 - **Licens:** [GPL-3.0-or-later](LICENSE).
-- **Taligenkänning:** [TinyASR](https://github.com/dkaraush/tinyasr) av Dmitrii Karaush (GPL-3.0-or-later,
-  bibliotek och modellvikter).
+- **Taligenkänning:** [TinyASR](https://github.com/dkaraush/tinyasr) av Dmitrii Karaush (Apache-2.0,
+  bibliotek och modellvikter, från och med TinyASR commit `ded454f`; tidigare GPL-3.0-or-later).
 - **Wyoming-server (wrapper):** baserad på [wyoming-tinyasr i TinyASR_HomeAssistant](https://github.com/jarekmor/TinyASR_HomeAssistant)
   av jarekmor (GPL-3.0-or-later), med egna tillägg för frasstyrka (`--phrases-score`), språkmappning (`nb`/`nn`/`no`)
   och svensk standardkonfiguration.

@@ -16,8 +16,8 @@ How a sync run works:
     `cargo test --release --locked` and `cargo build --release --locked` run, and the
     real-model Wyoming smoke test (scripts/wyoming_smoke_test.py) must pass.
   - ONLY IF ALL STEPS PASS are files written to the real repository: sources, patches,
-    Cargo.lock, upstream.json, Dockerfile ARG defaults, NOTICE.md SHAs, version bump in
-    tinyasr/config.yaml and a new CHANGELOG.md entry.
+    Cargo.lock, upstream.json, Dockerfile ARG defaults, NOTICE.md (root + tinyasr/) SHAs and
+    TinyASR license info, version bump in tinyasr/config.yaml and a new CHANGELOG.md entry.
 
 Exit codes:
   0 = OK (either up to date, or repo updated successfully)
@@ -43,7 +43,15 @@ import tempfile
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-WRAPPER_EXTRA_WATCH = ["Dockerfile", "README.md", "compose.yaml"]
+WRAPPER_EXTRA_WATCH = [
+    "Dockerfile",
+    "README.md",
+    "compose.yaml",
+    "repository.yaml",
+    "phrases.txt",
+    "docs",
+    "tinyasr",
+]
 
 
 class SyncConflict(Exception):
@@ -94,6 +102,90 @@ def update_notice_shas(text: str, tinyasr_rev: str, wrapper_rev: str) -> str:
     if n1 != 1 or n2 != 1:
         raise RuntimeError("Hittar inte commit-raderna i NOTICE.md för automatisk uppdatering")
     return new_text
+
+
+TINYASR_INLINE_LICENSE_RE = re.compile(
+    r"(\[TinyASR\]\(https://github\.com/dkaraush/tinyasr\) av Dmitrii Karaush \()"
+    r"(GPL-3\.0-or-later|Apache-2\.0|MIT)"
+)
+
+
+def detect_tinyasr_license(
+    cargo_toml: bytes | str | None,
+    license_text: bytes | str | None,
+) -> str:
+    """Fastställ TinyASR:s SPDX-licens vid en given commit från Cargo.toml (eller LICENSE)."""
+    if cargo_toml is not None:
+        text = (
+            cargo_toml.decode("utf-8", errors="replace")
+            if isinstance(cargo_toml, bytes)
+            else cargo_toml
+        )
+        m = re.search(r'(?m)^license\s*=\s*["\']([^"\']+)["\']', text)
+        if m:
+            return m.group(1).strip()
+    if license_text is not None:
+        text = (
+            license_text.decode("utf-8", errors="replace")
+            if isinstance(license_text, bytes)
+            else license_text
+        )
+        head = text[:2000]
+        if "Apache License" in head and "Version 2.0" in head:
+            return "Apache-2.0"
+        if "GNU GENERAL PUBLIC LICENSE" in head and "Version 3" in head:
+            return "GPL-3.0-or-later"
+        if "MIT License" in head:
+            return "MIT"
+    raise SyncVerifyError("Kunde inte fastställa TinyASR:s licens från Cargo.toml eller LICENSE")
+
+
+def tinyasr_license_notice_line(spdx: str, model: str, has_license_exception: bool) -> str:
+    base = (
+        f"- **Licens:** {spdx} (gäller bibliotek och modellvikter enligt TinyASR:s `Cargo.toml` och `LICENSE` "
+        f"vid den fastställda commiten, inklusive `{model}.tzf.gz` som packas upp i Docker-imagen)"
+    )
+    if spdx == "Apache-2.0":
+        return (
+            f"{base}. Licensfilen medföljer i imagen under "
+            "`/usr/share/licenses/tinyasr-sv/LICENSE-TinyASR`."
+        )
+    if spdx.startswith("GPL-3.0"):
+        exc = (
+            ", med TinyASR:s tillägglighetsrätt enligt GPL version 3 paragraf 7 för app-butiker "
+            "(`LICENSE-EXCEPTION.md`, medföljer i imagen under `/usr/share/licenses/tinyasr-sv/`)"
+            if has_license_exception
+            else ""
+        )
+        return (
+            f"{base}{exc}. Licensfilen medföljer i imagen under "
+            "`/usr/share/licenses/tinyasr-sv/LICENSE-TinyASR`."
+        )
+    return f"{base}. Se `/usr/share/licenses/tinyasr-sv/LICENSE-TinyASR` i imagen."
+
+
+def update_notice_license(text: str, spdx: str, model: str, has_license_exception: bool) -> str:
+    """Uppdatera licensraden i TinyASR-avsnittet av NOTICE.md utan att röra wrapperns licensrad."""
+    start = text.find("### TinyASR")
+    if start == -1:
+        raise RuntimeError("Hittar inte avsnittet '### TinyASR' i NOTICE.md")
+    nxt = text.find("\n### ", start + len("### TinyASR"))
+    end = nxt if nxt != -1 else len(text)
+    section = text[start:end]
+    new_section, n = re.subn(
+        r"(?m)^- \*\*Licens:\*\* .*$",
+        lambda _m: tinyasr_license_notice_line(spdx, model, has_license_exception),
+        section,
+        count=1,
+    )
+    if n != 1:
+        raise RuntimeError("Hittar inte licensraden i TinyASR-avsnittet i NOTICE.md")
+    return text[:start] + new_section + text[end:]
+
+
+def update_tinyasr_license_in_text(text: str, spdx: str) -> str:
+    """Byt SPDX-länken/licenssträngen efter TinyASR-namnet i README/DOCS, lämna övriga licenser."""
+    return TINYASR_INLINE_LICENSE_RE.sub(lambda m: m.group(1) + spdx, text)
 
 
 def update_changelog(text: str, new_version: str, today: str, body: str) -> str:
@@ -249,6 +341,17 @@ def git_show(repo: Path, rev: str, path: str) -> bytes | None:
 def git_ls(repo: Path, rev: str, prefix: str) -> list[str]:
     out = run(["git", "ls-tree", "-r", "--name-only", rev, "--", prefix], cwd=repo).stdout
     return [line.strip() for line in out.splitlines() if line.strip()]
+
+
+def git_object_sha(repo: Path, rev: str, path: str) -> str:
+    """Blob- eller träd-SHA för en sökväg (fungerar även för kataloger och saknade sökvägar)."""
+    proc = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{rev}:{path}"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+    )
+    return proc.stdout.strip() if proc.returncode == 0 else ""
 
 
 def git_commits(repo: Path, old: str, new: str, limit: int = 25) -> list[str]:
@@ -589,9 +692,24 @@ def sync(args: argparse.Namespace) -> dict:
     # Non-vendored wrapper files changed? Surface them in report (not auto-merged)
     extra_watch = []
     for p in WRAPPER_EXTRA_WATCH:
-        if git_show(wrap_repo, old_wrap, p) != git_show(wrap_repo, new_wrap, p):
+        if git_object_sha(wrap_repo, old_wrap, p) != git_object_sha(wrap_repo, new_wrap, p):
             extra_watch.append(p)
     summary["extra_watch"] = extra_watch
+
+    # TinyASR-licens vid målcommiten (kan ändras uppströms, t.ex. GPL-3.0 -> Apache-2.0).
+    tiny_spdx_new = detect_tinyasr_license(
+        git_show(tiny_repo, new_tiny, "Cargo.toml"),
+        git_show(tiny_repo, new_tiny, "LICENSE"),
+    )
+    tiny_has_exc_new = git_show(tiny_repo, new_tiny, "LICENSE-EXCEPTION.md") is not None
+    tiny_spdx_old = tiny_spdx_new
+    if tiny_changed:
+        tiny_spdx_old = detect_tinyasr_license(
+            git_show(tiny_repo, old_tiny, "Cargo.toml"),
+            git_show(tiny_repo, old_tiny, "LICENSE"),
+        )
+    summary["tinyasr_license"] = tiny_spdx_new
+    summary["old_tinyasr_license"] = tiny_spdx_old
 
     # 2) Patch TinyASR core check / 3-way refresh
     run(["git", "checkout", "-q", "--detach", new_tiny], cwd=tiny_repo)
@@ -628,6 +746,13 @@ def sync(args: argparse.Namespace) -> dict:
             body_lines.append(f"  - `{line}`")
     else:
         body_lines.append(f"- **TinyASR (dkaraush):** oförändrad (`{new_tiny[:12]}`).")
+
+    if tiny_spdx_new != tiny_spdx_old:
+        body_lines.append(
+            f"- **Licensändring i TinyASR:** licensen för TinyASR (bibliotek och modellvikter) har ändrats "
+            f"uppströms från `{tiny_spdx_old}` till `{tiny_spdx_new}`. Tillägget och Wyoming-wrappern "
+            "distribueras fortfarande under `GPL-3.0-or-later`."
+        )
 
     if wrap_changed:
         body_lines.append(
@@ -676,9 +801,26 @@ def sync(args: argparse.Namespace) -> dict:
     file_updates[Path("tinyasr/config.yaml")] = update_config_version(
         cfg_path.read_text(encoding="utf-8"), new_version
     ).encode("utf-8")
-    file_updates[Path("NOTICE.md")] = update_notice_shas(
-        (repo_root / "NOTICE.md").read_text(encoding="utf-8"), new_tiny, new_wrap
-    ).encode("utf-8")
+    notice_text = update_notice_license(
+        update_notice_shas(
+            (repo_root / "NOTICE.md").read_text(encoding="utf-8"), new_tiny, new_wrap
+        ),
+        tiny_spdx_new,
+        model,
+        tiny_has_exc_new,
+    )
+    notice_bytes = notice_text.encode("utf-8")
+    file_updates[Path("NOTICE.md")] = notice_bytes
+    # tinyasr/NOTICE.md är filen som faktiskt kopieras in i Docker-imagen (kontext = tinyasr/).
+    # Den måste vara en vanlig fil (inte symlink ut ur kontexten) med identiskt innehåll.
+    file_updates[Path("tinyasr/NOTICE.md")] = notice_bytes
+    for doc_rel in (Path("README.md"), Path("DOCS.md"), Path("tinyasr/README.md")):
+        doc_path = repo_root / doc_rel
+        if doc_path.is_file():
+            updated_doc = update_tinyasr_license_in_text(
+                doc_path.read_text(encoding="utf-8"), tiny_spdx_new
+            )
+            file_updates[doc_rel] = updated_doc.encode("utf-8")
     file_updates[Path("CHANGELOG.md")] = update_changelog(
         (repo_root / "CHANGELOG.md").read_text(encoding="utf-8"), new_version, today, changelog_body
     ).encode("utf-8")
@@ -716,8 +858,8 @@ def render_report_md(s: dict) -> str:
     lines = [
         f"## Automatisk synk mot originalprojekten – v{s['new_version']}",
         "",
-        "Denna PR är skapad av `Sync upstream`-workflowet efter att all kod har mergats, kompilerats "
-        "och **testats med riktig svensk röst över Wyoming** mot exakt de nya commit-hasharna.",
+        "Denna synk-kandidat har tagits fram av `Sync upstream`-workflowet efter att all kod har mergats, "
+        "kompilerats och **testats med riktig svensk röst över Wyoming** mot exakt de nya commit-hasharna.",
         "",
         "### Ändringar i denna version",
         "",
@@ -746,11 +888,11 @@ def render_report_md(s: dict) -> str:
         s.get("smoke_tail", "(se jobbloggen)"),
         "```",
         "",
-        "Nästa steg: CI (`Build add-on image`, inklusive riktig Docker-build) körs på denna PR. "
-        "Om CI blir grön och auto-merge är aktiverat slås PR:en ihop med `main`, versionen taggas "
-        f"(`v{s['new_version']}`) och GHCR-imagen byggs automatiskt.",
+        "Nästa steg: CI (`Build add-on image`, inklusive riktig Docker-build) körs på `upstream/sync`. "
+        "Om CI blir grön och auto-merge är aktiverat slås synken ihop med `main` (via PR eller direkt "
+        f"squash-merge), versionen taggas (`v{s['new_version']}`) och GHCR-imagen byggs automatiskt.",
         "",
-        "Om du hellre vill granska först: stäng bara PR:en eller merga manuellt när du är redo.",
+        "Om du hellre vill granska först: kör workflowet med `auto_merge=false`.",
     ]
     return "\n".join(lines)
 

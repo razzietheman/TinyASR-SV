@@ -16,7 +16,7 @@ ARG MODEL=nl-sv-no-da-is-af
 
 RUN git init -q vendor/tinyasr && cd vendor/tinyasr \
     && git remote add origin https://github.com/dkaraush/tinyasr.git \
-    && git sparse-checkout set --no-cone /Cargo.toml /README.md "/LICENSE*" /src/ "/models/$MODEL.tzf.gz" /models/silero_vad.onnx.gz \
+    && git sparse-checkout set --no-cone /Cargo.toml /README.md "/LICENSE*" "/NOTICE*" /src/ "/models/$MODEL.tzf.gz" /models/silero_vad.onnx.gz \
     && git fetch -q --depth 1 --filter=blob:none origin "$TINYASR_REV" \
     && git checkout -q FETCH_HEAD \
     && mkdir -p /models /licenses \
@@ -24,6 +24,7 @@ RUN git init -q vendor/tinyasr && cd vendor/tinyasr \
     && gunzip -c models/silero_vad.onnx.gz > /models/silero_vad.onnx \
     && cp LICENSE /licenses/LICENSE-TinyASR \
     && { cp LICENSE-EXCEPTION.md /licenses/LICENSE-EXCEPTION-TinyASR 2>/dev/null || true; } \
+    && { cp NOTICE /licenses/NOTICE-TinyASR 2>/dev/null || true; } \
     && rm -rf .git
 
 # Patches to TinyASR itself (SSSE3/SSE2 fallback for older x86-64 CPUs; AVX2 CPUs like Ryzen 5 3500U use AVX2 directly).
@@ -61,7 +62,7 @@ COPY --from=build /src/target/release/wyoming-tinyasr /usr/bin/wyoming-tinyasr
 COPY --from=build /models/model.tzf /models/model.tzf
 COPY --from=build /models/silero_vad.onnx /models/silero_vad.onnx
 
-# License files shipped with the image (GPL-3.0 for TinyASR & wrapper; Silero VAD MIT notice in NOTICE.md).
+# License files shipped with the image (GPL-3.0 for add-on & wrapper; TinyASR's own license in LICENSE-TinyASR; Silero VAD MIT in NOTICE.md).
 COPY LICENSE /usr/share/licenses/tinyasr-sv/LICENSE
 COPY NOTICE.md /usr/share/licenses/tinyasr-sv/NOTICE.md
 COPY --from=build /licenses/ /usr/share/licenses/tinyasr-sv/

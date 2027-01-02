@@ -400,5 +400,5 @@ Vem som helst som kan nå port `10300` över nätverket kan skicka ljud till ser
 
 - Distribueras under **[GPL-3.0-or-later](https://github.com/razzietheman/TinyASR-SV/blob/main/LICENSE)**.
 - Bygger på [TinyASR_HomeAssistant](https://github.com/jarekmor/TinyASR_HomeAssistant) av jarekmor (GPL-3.0-or-later), modifierad med `--phrases-score`, visningsnamnet `TinyASR SV`, stöd för norska språkkoder `nb`/`nn`/`no` samt enhetstester.
-- Taligenkänningsmotorn [TinyASR](https://github.com/dkaraush/tinyasr) av Dmitrii Karaush (GPL-3.0-or-later, inklusive modellvikterna).
+- Taligenkänningsmotorn [TinyASR](https://github.com/dkaraush/tinyasr) av Dmitrii Karaush (Apache-2.0, inklusive modellvikterna, från och med commit `ded454f`; tidigare GPL-3.0-or-later).
 - [Silero VAD](https://github.com/snakers4/silero-vad) används för röstaktivitetsdetektering (MIT-licens).

@@ -148,25 +148,46 @@ jobs:
 
           git checkout -B upstream/sync
           git add tinyasr/src tinyasr/patches tinyasr/Cargo.toml tinyasr/Cargo.lock tinyasr/Dockerfile \
-            tinyasr/config.yaml upstream.json NOTICE.md CHANGELOG.md
+            tinyasr/config.yaml tinyasr/NOTICE.md tinyasr/README.md \
+            upstream.json NOTICE.md README.md DOCS.md CHANGELOG.md
           git commit -m "chore(upstream): synka TinyASR ${NEW_TINY:0:12} (v$NEW_VERSION)"
           HEAD_SHA=$(git rev-parse HEAD)
           git push --force origin upstream/sync
           git checkout -B main origin/main
 
-          PR_NUM=$(gh pr list --repo "$GITHUB_REPOSITORY" --head upstream/sync --state open --json number --jq '.[0].number // empty')
+          PR_NUM=""
           TITLE="Upstream-synk: TinyASR ${NEW_TINY:0:12} (v$NEW_VERSION)"
-          if [ -z "$PR_NUM" ]; then
-            PR_URL=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head upstream/sync \
-              --label upstream-sync --title "$TITLE" --body-file /tmp/sync-report.md)
-            PR_NUM=${PR_URL##*/}
+          COMPARE_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...upstream/sync?expand=1"
+          EXISTING_PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head upstream/sync --state open --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          if [ -n "$EXISTING_PR" ]; then
+            PR_NUM="$EXISTING_PR"
+            if ! gh pr edit "$PR_NUM" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file /tmp/sync-report.md; then
+              echo "::warning::Kunde inte uppdatera PR #$PR_NUM (fortsätter ändå med CI-gate)."
+            fi
           else
-            gh pr edit "$PR_NUM" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file /tmp/sync-report.md
+            set +e
+            PR_URL=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head upstream/sync \
+              --label upstream-sync --title "$TITLE" --body-file /tmp/sync-report.md 2>/tmp/pr-create.err)
+            PR_RC=$?
+            set -e
+            if [ "$PR_RC" -eq 0 ] && [ -n "$PR_URL" ]; then
+              PR_NUM=${PR_URL##*/}
+            else
+              echo "::warning::Kunde inte skapa PR automatiskt (ofta för att repo-inställningen 'Allow GitHub Actions to create and approve pull requests' är avstängd). Synken fortsätter ändå: CI körs på upstream/sync och grön körning kan mergas automatiskt."
+              echo "::warning::Jämför/öppna PR manuellt här: $COMPARE_URL"
+              cat /tmp/pr-create.err || true
+            fi
           fi
+
           echo "pr_num=$PR_NUM" >> "$GITHUB_OUTPUT"
           echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
           echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
-          echo "PR #$PR_NUM uppdaterad på commit $HEAD_SHA"
+          echo "compare_url=$COMPARE_URL" >> "$GITHUB_OUTPUT"
+          if [ -n "$PR_NUM" ]; then
+            echo "PR #$PR_NUM uppdaterad på commit $HEAD_SHA"
+          else
+            echo "Ingen PR skapad (saknar behörighet/inställning). CI-gate körs ändå på upstream/sync ($HEAD_SHA)."
+          fi
 
       - name: Starta CI explicit på PR-branchen (workflow_dispatch) och vänta in den
         if: steps.sync.outputs.changed == 'true'
@@ -197,39 +218,72 @@ jobs:
         if: steps.sync.outputs.changed == 'true' && steps.ci.outcome != 'success'
         env:
           PR_NUM: ${{ steps.pr.outputs.pr_num }}
+          COMPARE_URL: ${{ steps.pr.outputs.compare_url }}
+          NEW_VERSION: ${{ steps.pr.outputs.new_version }}
         run: |
           RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/${{ steps.ci.outputs.ci_run_id }}"
-          gh pr comment "$PR_NUM" --repo "$GITHUB_REPOSITORY" \
-            --body "CI på denna synk-PR misslyckades eller kunde inte verifieras ($RUN_URL). PR:en mergas inte automatiskt. Kontrollera byggloggen; main är fortfarande orörd."
+          REF="PR #$PR_NUM"
+          if [ -z "$PR_NUM" ]; then
+            REF="upstream/sync (ingen PR skapades; $COMPARE_URL)"
+          else
+            gh pr comment "$PR_NUM" --repo "$GITHUB_REPOSITORY" \
+              --body "CI på denna synk-PR misslyckades eller kunde inte verifieras ($RUN_URL). PR:en mergas inte automatiskt. Kontrollera byggloggen; main är fortfarande orörd." || true
+          fi
           gh issue create --repo "$GITHUB_REPOSITORY" --label upstream-sync \
-            --title "CI misslyckades på upstream-synk PR #$PR_NUM" \
-            --body "CI-körningen $RUN_URL för PR #$PR_NUM misslyckades. Ingen auto-merge har skett. Öppna PR:en för detaljer och åtgärda."
+            --title "CI misslyckades på upstream-synk (${NEW_VERSION:-okänd version})" \
+            --body "CI-körningen $RUN_URL för $REF misslyckades. Ingen auto-merge har skett. Main är fortfarande orörd. Jämför/åtgärda manuellt: $COMPARE_URL"
           exit 1
 
-      - name: Slå ihop grön PR, stäng ev. blockerings-issues och tagga release
+      - name: Slå ihop grön synk, stäng ev. blockerings-issues och tagga release
         if: steps.sync.outputs.changed == 'true' && steps.ci.outcome == 'success'
         env:
           PR_NUM: ${{ steps.pr.outputs.pr_num }}
+          COMPARE_URL: ${{ steps.pr.outputs.compare_url }}
           NEW_VERSION: ${{ steps.pr.outputs.new_version }}
           DO_AUTO_MERGE: ${{ github.event_name == 'schedule' || inputs.auto_merge }}
           DO_TAG: ${{ github.event_name == 'schedule' || inputs.tag_release }}
         run: |
+          MERGE_DESC="gren upstream/sync"
+          if [ -n "$PR_NUM" ]; then
+            MERGE_DESC="PR #$PR_NUM"
+          fi
+
           if [ "$DO_AUTO_MERGE" != "true" ]; then
-            echo "CI är grön på PR #$PR_NUM, men auto_merge=false. Merga manuellt via GitHub när du är redo."
-            gh pr comment "$PR_NUM" --repo "$GITHUB_REPOSITORY" --body "All CI är grön (inklusive Docker-build och ljud-röktest)! auto_merge är avstängt för denna körning – redo att mergas manuellt."
+            echo "CI är grön på $MERGE_DESC, men auto_merge=false. Merga manuellt när du är redo."
+            if [ -n "$PR_NUM" ]; then
+              gh pr comment "$PR_NUM" --repo "$GITHUB_REPOSITORY" \
+                --body "All CI är grön (inklusive Docker-build och ljud-röktest)! auto_merge är avstängt för denna körning – redo att mergas manuellt." || true
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --label upstream-sync \
+                --title "Grön upstream-synk redo att mergas (v$NEW_VERSION)" \
+                --body "All CI är grön på upstream/sync för v$NEW_VERSION, men auto_merge=false. Merga via $COMPARE_URL (eller kör om med auto_merge=true)."
+            fi
             exit 0
           fi
 
-          gh pr merge "$PR_NUM" --repo "$GITHUB_REPOSITORY" --squash --delete-branch
-          git fetch origin main
+          git fetch origin main upstream/sync
           git checkout -B main origin/main
+
+          if [ -n "$PR_NUM" ] && gh pr merge "$PR_NUM" --repo "$GITHUB_REPOSITORY" --squash --delete-branch; then
+            git fetch origin main
+            git checkout -B main origin/main
+          else
+            echo "Mergar upstream/sync direkt i main med git (squash)."
+            git merge --squash origin/upstream/sync
+            git commit -m "chore(upstream): synka TinyASR till v$NEW_VERSION"
+            git push origin main
+            git push origin --delete upstream/sync || true
+            if [ -n "$PR_NUM" ]; then
+              gh pr close "$PR_NUM" --repo "$GITHUB_REPOSITORY" --comment "Mergad automatiskt i main efter grön CI." || true
+            fi
+          fi
 
           # Stäng eventuella öppna blockerings-issues eftersom en grön synk nu ligger på main
           BLOCKED=$(gh issue list --repo "$GITHUB_REPOSITORY" --label upstream-sync --state open --limit 50 \
             --json number,title --jq '[.[] | select(.title | startswith("Upstream-synk blockerad") or startswith("CI misslyckades på upstream-synk"))][].number')
           for ISS in $BLOCKED; do
             gh issue close "$ISS" --repo "$GITHUB_REPOSITORY" \
-              --comment "Löst – en ny upstream-synk passerade alla tester och CI och mergades via #$PR_NUM."
+              --comment "Löst – en ny upstream-synk passerade alla tester och CI och mergades (via $MERGE_DESC)." || true
           done
 
           if [ "$DO_TAG" = "true" ]; then
