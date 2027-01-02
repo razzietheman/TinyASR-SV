@@ -2,6 +2,15 @@
 
 Alla viktiga ändringar i **TinyASR SV STT** dokumenteras här.
 
+## 1.1.3 (2027-01-02)
+
+- **TinyASR (dkaraush):** uppdaterad från `82df8aaa266b` till `17d480f8b9fb` ([jämför ändringar](https://github.com/dkaraush/tinyasr/compare/82df8aaa266baacd80f54f80459028dd24e55b31...17d480f8b9fba8cce6e46d91e4c66a339df0e00a)).
+  - `17d480f New English Model: 33.7 MiB en.tzf.gz cuts errors by ~25% in English, compared to previous en-ru-uk.tzf.gz`
+- **Wyoming-wrapper (jarekmor):** oförändrad bas (`5e23a6811490`).
+- **Modellvikter (`nl-sv-no-da-is-af`):** oförändrade.
+- **Patchar:** applicerar rent med vanlig git apply.
+- **Verifiering:** `cargo test --release --locked` och röktest över Wyoming med riktig modell (info, ping/pong, svenskt tal, `sv-SE`, VAD-tystnad och språkspärr) passerade före denna commit.
+
 ## 1.1.2 (2027-01-02)
 
 - **TinyASR (dkaraush):** uppdaterad från `8bdecc4d2bdd` till `82df8aaa266b` ([jämför ändringar](https://github.com/dkaraush/tinyasr/compare/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0...82df8aaa266baacd80f54f80459028dd24e55b31)).
