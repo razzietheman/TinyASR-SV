@@ -2,6 +2,35 @@
 
 Alla viktiga ändringar i **TinyASR SV STT** dokumenteras här.
 
+## 1.1.2 (2027-01-02)
+
+- **TinyASR (dkaraush):** uppdaterad från `8bdecc4d2bdd` till `82df8aaa266b` ([jämför ändringar](https://github.com/dkaraush/tinyasr/compare/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0...82df8aaa266baacd80f54f80459028dd24e55b31)).
+  - `82df8aa fix(session,model): pad short lead silence in compress (#107) and match start_context in head_on`
+  - `e05a48a cut long live sessions when the last sentence end is not sure`
+  - `caecfc0 integration guide, interactive chart in benchmark.html;`
+  - `b015de9 fix(session): stop waiting on unbounded adaptive gap past CAP (#72)`
+  - `ff3a808 fix(model): omit unfinished trailing Zapformer frames in Stream::chunk (#162)`
+  - `e3fcb51 fix(model): pad decoder start context with NO_TOKEN zero row (#165)`
+  - `1cb0458 TDT beam search: keep greedy's text when the beam lost most of it`
+  - `b2cd502 fix(session): drop an open region the model writes nothing on past the bound`
+  - `0c011db Keep the rest of an unspaced phrase that starts in the left context`
+  - `8cdeb47 Beam search: keep greedy when the beam lost most of the text (#91)`
+  - `149ae34 Preserve the start of speech across file input chunks`
+  - `c2e03f2 Update README.md: Zipformer mention`
+  - `ded454f License update from GPL-v3 to Apache 2.0`
+  - `aa5c5a7 fix(session): preserve first word after sentence cuts`
+- **Licensändring i TinyASR:** licensen för TinyASR (bibliotek och modellvikter) har ändrats uppströms från `GPL-3.0-or-later` till `Apache-2.0`. Tillägget och Wyoming-wrappern distribueras fortfarande under `GPL-3.0-or-later`.
+- **Wyoming-wrapper (jarekmor):** bas uppdaterad från `2cc7e8d226c2` till `5e23a6811490` ([jämför ändringar](https://github.com/jarekmor/TinyASR_HomeAssistant/compare/2cc7e8d226c2db316ff58b6b8fdf6365e7201905...5e23a6811490fdc357d161fa02e7e0a2c9d5e6ca)).
+  - `5e23a68 README, app docs: what you need, checks, troubleshooting, speed, phrases; new app logo`
+  - `1b92ea3 README: new banner`
+  - `cb270f2 Prepare the Home Assistant app for release as 0.3.0`
+  - `6e78ad3 App: choose the language from a list; README: install steps`
+  - `b0f8c1c Add a Home Assistant app (add-on)`
+- **Modellvikter (`nl-sv-no-da-is-af`):** oförändrade.
+- **Patchar:** applicerar rent med vanlig git apply.
+- **Sammanslagna wrapper-filer:** `tinyasr/Cargo.toml`.
+- **Verifiering:** `cargo test --release --locked` och röktest över Wyoming med riktig modell (info, ping/pong, svenskt tal, `sv-SE`, VAD-tystnad och språkspärr) passerade före denna commit.
+
 ## 1.1.1 (2026-12-30)
 
 - **Dokumentation:** rättade huvudlänken i add-onets infoflik (`tinyasr/README.md`) så att den tydligt pekar på [TinyASR_HomeAssistant](https://github.com/jarekmor/TinyASR_HomeAssistant) (jarekmor) som wrapper-projekt, med TinyASR som underliggande taligenkänningsmotor. Samma förtydligande i `README.md` och `DOCS.md`.
