@@ -13,7 +13,7 @@ De exakta commit-hasharna som byggs uppdateras automatiskt i `upstream.json` (oc
 - **Licens:** Apache-2.0 (gäller bibliotek och modellvikter enligt TinyASR:s `Cargo.toml` och `LICENSE` vid den fastställda commiten, inklusive `nl-sv-no-da-is-af.tzf.gz` som packas upp i Docker-imagen). Licensfilen medföljer i imagen under `/usr/share/licenses/tinyasr-sv/LICENSE-TinyASR`.
 - **Licenshistorik:** TinyASR var tidigare GPL-3.0-or-later (med `LICENSE-EXCEPTION.md` för app-butiker) och bytte uppströms till Apache-2.0 i commit `ded454f` (2026-12-29). Tillägg `v1.1.0`/`v1.1.1` innehöll GPL-licensierad TinyASR; från `v1.1.2` är TinyASR Apache-2.0. Själva tillägget och wrappern är fortsatt GPL-3.0-or-later.
 - **Träningsdata (uppgift från TinyASR:s README):** Modellerna är främst tränade på [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (ESPnet, CC BY 3.0), ett Creative Commons-korpus.
-- **Fastställd version vid bygget:** commit `82df8aaa266baacd80f54f80459028dd24e55b31` samt patchen `tinyasr/patches/sse.patch` (SSSE3/SSE2-int8-fallback på äldre x86-64-processorer utan AVX).
+- **Fastställd version vid bygget:** commit `17d480f8b9fba8cce6e46d91e4c66a339df0e00a` samt patchen `tinyasr/patches/sse.patch` (SSSE3/SSE2-int8-fallback på äldre x86-64-processorer utan AVX).
 
 ### Wyoming-wrapper (`wyoming-tinyasr`)
 - **Källa:** https://github.com/jarekmor/TinyASR_HomeAssistant (`wyoming-tinyasr`)

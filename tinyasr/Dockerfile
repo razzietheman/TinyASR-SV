@@ -11,7 +11,7 @@ RUN apt-get update \
 WORKDIR /src
 
 # TinyASR library source and model weights, fetched at an exact commit hash.
-ARG TINYASR_REV=82df8aaa266baacd80f54f80459028dd24e55b31
+ARG TINYASR_REV=17d480f8b9fba8cce6e46d91e4c66a339df0e00a
 ARG MODEL=nl-sv-no-da-is-af
 
 RUN git init -q vendor/tinyasr && cd vendor/tinyasr \

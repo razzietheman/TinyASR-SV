@@ -1,7 +1,7 @@
 {
   "tinyasr_repo": "https://github.com/dkaraush/tinyasr.git",
   "tinyasr_branch": "main",
-  "tinyasr_rev": "82df8aaa266baacd80f54f80459028dd24e55b31",
+  "tinyasr_rev": "17d480f8b9fba8cce6e46d91e4c66a339df0e00a",
   "wrapper_repo": "https://github.com/jarekmor/TinyASR_HomeAssistant.git",
   "wrapper_branch": "main",
   "wrapper_rev": "5e23a6811490fdc357d161fa02e7e0a2c9d5e6ca",
